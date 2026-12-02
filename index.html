@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>一维布里渊区</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 布局:页头 + 7 个学习步骤;实空间原子链(全宽);k 空间数轴(全宽);色散图 | 本步说明 + 相位钟/反射叠加;控制 + 读数;能带论学习清单;名词解释;原理。 */
+:root{
+  --bg:#F1F1F5; --surface:#FFFFFF; --surface-2:#F5F5F9; --ink:#191A24; --muted:#5E6072; --line:#D8D9E3;
+  --accent:#4C3FB8; --accent-ink:#FFFFFF; --accent-soft:#E7E4FA;
+  --atom:#3B3D52; --kv:#C2255C; --kr:#4C3FB8; --wave:#1C7ED6; --wave2:#E8590C; --gap:#E03131; --ok:#2B8A3E;
+  --z1:rgba(76,63,184,.16); --z2:rgba(232,89,12,.13); --z3:rgba(43,138,62,.13);
+  --grid:rgba(25,26,36,.08); --tick:rgba(25,26,36,.45); --pill:rgba(255,255,255,.93); --canvas:#FBFBFD;
+  --f-ui:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --f-num:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Roboto Mono",Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0E0E14; --surface:#16161F; --surface-2:#1C1C27; --ink:#E6E6F0; --muted:#9A9CB2; --line:#2B2C3A;
+  --accent:#A89BFF; --accent-ink:#0E0E14; --accent-soft:#25213F;
+  --atom:#C9CBE0; --kv:#F783AC; --kr:#A89BFF; --wave:#74C0FC; --wave2:#FFA94D; --gap:#FF6B6B; --ok:#69DB7C;
+  --z1:rgba(168,155,255,.18); --z2:rgba(255,169,77,.14); --z3:rgba(105,219,124,.13);
+  --grid:rgba(230,230,240,.07); --tick:rgba(230,230,240,.45); --pill:rgba(22,22,31,.93); --canvas:#12121A;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0E0E14; --surface:#16161F; --surface-2:#1C1C27; --ink:#E6E6F0; --muted:#9A9CB2; --line:#2B2C3A;
+  --accent:#A89BFF; --accent-ink:#0E0E14; --accent-soft:#25213F;
+  --atom:#C9CBE0; --kv:#F783AC; --kr:#A89BFF; --wave:#74C0FC; --wave2:#FFA94D; --gap:#FF6B6B; --ok:#69DB7C;
+  --z1:rgba(168,155,255,.18); --z2:rgba(255,169,77,.14); --z3:rgba(105,219,124,.13);
+  --grid:rgba(230,230,240,.07); --tick:rgba(230,230,240,.45); --pill:rgba(22,22,31,.93); --canvas:#12121A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{background:var(--bg);color:var(--ink);margin:0}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.6}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+header{display:flex;flex-direction:column;gap:10px}
+.eyebrow{font-size:12px;letter-spacing:.14em;color:var(--muted);margin:0 0 4px}
+h1{font-size:clamp(24px,3.2vw,34px);line-height:1.15;margin:0;font-weight:750}
+.lede{margin:6px 0 0;color:var(--muted);max-width:84ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:7px 12px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}
+.tab small{font-size:11.5px;color:var(--muted)}
+.tab:hover{border-color:var(--accent)}
+.tab[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{font:inherit;font-size:13.5px;border:0;background:var(--surface);color:var(--ink);padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,summary:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.panel-head{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;padding:10px 14px 8px;flex-wrap:wrap}
+.panel-head b{font-size:14px;font-weight:650}
+.panel-head span{font-size:12px;color:var(--muted)}
+.cv{position:relative;width:100%;background:var(--canvas)}
+.cv canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#chainBox{aspect-ratio:3.4/1;min-height:200px}
+#kBox{aspect-ratio:5.2/1;min-height:150px}
+#kBox canvas{cursor:ew-resize;touch-action:pan-y}
+#dBox{aspect-ratio:1.25/1}
+#dBox canvas{cursor:crosshair;touch-action:pan-y}
+#pBox{aspect-ratio:2.1/1}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:6px 14px 10px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:16px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.d{border-top-style:dashed}
+.legend b.sq{display:inline-block;width:12px;height:10px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.pair{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px 16px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:13px;margin:0;color:var(--muted);font-weight:600;letter-spacing:.06em}
+.lesson h3{margin:0;font-size:17px}
+.lesson p{margin:0;font-size:14.5px}
+.lesson ul{margin:0;padding-left:20px;font-size:14px}
+.lesson li+li{margin-top:3px}
+.try{background:var(--accent-soft);border-radius:8px;padding:8px 12px;font-size:14px}
+.try b{color:var(--accent)}
+.controls{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+.field{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}
+.field label{font-size:13.5px}
+.field output{font-family:var(--f-num);font-size:13px;font-weight:600}
+.field input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:0}
+.row2{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13.5px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{font:inherit;font-size:14px;border-radius:8px;padding:7px 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;cursor:pointer}
+.chk input{accent-color:var(--accent);width:16px;height:16px;margin-top:3px;flex:none}
+.chk small{display:block;color:var(--muted);font-size:12px}
+.readout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cell{padding:8px 12px 9px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+.cell:nth-child(2n){border-right:0}
+.cell:nth-last-child(-n+2){border-bottom:0}
+.cell .k{font-size:12px;color:var(--muted)}
+.cell .v{font-family:var(--f-num);font-size:15.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.term{border-bottom:1.5px dotted var(--accent);cursor:help}
+.tip{position:fixed;z-index:50;max-width:min(340px,calc(100vw - 24px));background:var(--surface);color:var(--ink);border:1px solid var(--accent);border-radius:8px;padding:9px 11px;font-size:13.5px;line-height:1.55;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.tip b{color:var(--accent)}
+.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.gloss div{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--surface-2);font-size:13.5px}
+.gloss div b{display:block;color:var(--accent);margin-bottom:2px}
+.plan{overflow-x:auto}
+.plan table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:720px}
+.plan th,.plan td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.plan th{color:var(--muted);font-weight:600;white-space:nowrap;background:var(--surface-2)}
+.plan td:first-child{white-space:nowrap;font-weight:650}
+.lvl{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:999px;font-weight:600;white-space:nowrap}
+.lvl.m{background:var(--accent-soft);color:var(--accent)}
+.lvl.s{background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+details.theory{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+details.theory>summary{cursor:pointer;padding:14px 16px;font-weight:650;list-style:none;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.theory>summary::-webkit-details-marker{display:none}
+details.theory>summary::before{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.theory[open]>summary::before{transform:rotate(45deg)}
+details.theory>summary span{font-weight:400;color:var(--muted);font-size:13px}
+.tb{padding:0 16px 20px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+.tb h3{font-size:15px;margin:0 0 6px}
+.tb p{margin:0 0 8px}
+.eq{font-family:"Times New Roman",Times,serif;font-size:17px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0 10px;overflow-x:auto;white-space:nowrap}
+@media (max-width:900px){.pair,.controls,.tb{grid-template-columns:minmax(0,1fr)} #chainBox{aspect-ratio:2/1} #kBox{aspect-ratio:3/1} .tab{flex:1 1 calc(50% - 8px)}}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">固体物理 · 黄昆 §3-2 一维单原子链 · §4-2 近自由电子近似 · 交互演示</p>
+      <h1>一维布里渊区:为什么波矢只要看 −π/a 到 π/a</h1>
+      <p class="lede">原子间距为 a 的一维链。上面是<b>实空间</b>(原子和波),中间是<b>k 空间</b>(波矢数轴),下面是<span class="term" data-t="色散关系">色散关系</span>。三块图完全联动:拖动任何一处的 k,其它两处同时变化。按顺序点下面 7 个步骤,每一步都会把画面调到最适合看那个知识点的状态。</p>
+    </div>
+    <div class="tabs" role="group" aria-label="学习步骤">
+      <button class="tab" data-s="1" aria-pressed="true">① 区间是什么<small>定义</small></button>
+      <button class="tab" data-s="2" aria-pressed="false">② 波矢的等价<small>为什么只看区内</small></button>
+      <button class="tab" data-s="3" aria-pressed="false">③ 边界上的奇观<small>驻波 · 布拉格反射</small></button>
+      <button class="tab" data-s="4" aria-pressed="false">④ 色散关系联动<small>ω(k) · 群速度</small></button>
+      <button class="tab" data-s="5" aria-pressed="false">⑤ 电子:折叠与能隙<small>通向能带</small></button>
+      <button class="tab" data-s="6" aria-pressed="false">⑥ 区里有多少个态<small>N 个原子 ↔ N 个 k</small></button>
+      <button class="tab" data-s="7" aria-pressed="false">⑦ 学能带论的清单<small>后续路线</small></button>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="panel-head"><div><b>实空间:原子链上的波</b> <span id="chainSub"></span></div>
+      <div class="seg" role="group" aria-label="研究对象"><button id="sysP" aria-pressed="true">晶格振动(格波)</button><button id="sysE" aria-pressed="false">电子(近自由电子)</button></div>
+    </div>
+    <div class="cv" id="chainBox"><canvas id="cvC" aria-label="原子链与波"></canvas></div>
+    <div class="legend" id="chainLeg"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><b>k 空间(波矢数轴):布里渊区住在这里</b><span>在数轴上左右拖动可改变 k · 单位 π/a</span></div>
+    <div class="cv" id="kBox"><canvas id="cvQ" aria-label="波矢数轴,拖动改变 k"></canvas></div>
+    <div class="legend"><span><b class="sq" style="background:var(--z1)"></b>第一布里渊区</span><span><b class="sq" style="background:var(--z2)"></b>第二区</span><span><b class="sq" style="background:var(--z3)"></b>第三区</span><span><i style="border-color:var(--kv)"></i>你选的 k</span><span><i style="border-color:var(--kr)"></i>与它等价的简约波矢 k′</span></div>
+  </section>
+
+  <section class="pair">
+    <div class="panel">
+      <div class="panel-head"><div><b id="dTitle">色散关系</b> <span id="dSub"></span></div>
+        <div class="seg" role="group" aria-label="能带画法" id="schemeSeg"><button data-sc="ext">扩展区</button><button data-sc="red">简约区</button><button data-sc="per">周期区</button></div>
+      </div>
+      <div class="cv" id="dBox"><canvas id="cvD" aria-label="色散关系图,点击可选 k"></canvas></div>
+      <div class="legend" id="dLeg"></div>
+    </div>
+    <div class="col">
+      <div class="card lesson" id="lesson"></div>
+      <div class="panel">
+        <div class="panel-head"><b>左:相邻原子的相位差 ka · 右:各原子反射波相加</b></div>
+        <div class="cv" id="pBox"><canvas id="cvP" aria-label="相位钟与反射波叠加"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="card">
+      <h2>控制</h2>
+      <div class="field"><label for="kS">波矢 k(扩展到第三区)</label><output id="okS"></output><input id="kS" type="range" min="-3" max="3" step="0.005"></div>
+      <div class="field"><label for="nS">原子数 N(首尾相接成环,玻恩–卡门条件)</label><output id="onS"></output><input id="nS" type="range" min="4" max="24" step="1"></div>
+      <div class="field" id="vField"><label for="vS">周期势强度 |V₁|(电子用;0 = 自由电子)</label><output id="ovS"></output><input id="vS" type="range" min="0" max="0.4" step="0.01"></div>
+      <div class="btns"><button class="btn primary" id="bPlay">暂停</button><button class="btn" id="bSweep">自动扫描 k</button><button class="btn" id="bFold">折叠动画</button><button class="btn" id="bEdge">k 跳到区边界 π/a</button></div>
+      <label class="chk"><input type="checkbox" id="cSnap"><span>k 只取允许值 k = 2πl/(Na)<small>有限长的晶体中,k 不能连续取值</small></span></label>
+      <label class="chk"><input type="checkbox" id="cEq" checked><span>实空间同时画出“等价的波”<small>k 与 k′ 两条波形都穿过每一个原子</small></span></label>
+      <label class="chk"><input type="checkbox" id="cR"><span>k 轴上画出“反射强度”<small>只有 k = nπ/a 处,所有原子的反射波才同相叠加</small></span></label>
+      <label class="chk"><input type="checkbox" id="cFree" checked><span>色散图上画参考线<small>格波:连续介质 ω = v_s|k|;电子:自由电子抛物线</small></span></label>
+    </div>
+    <div class="card">
+      <h2>读数</h2>
+      <div class="readout">
+        <div class="cell"><div class="k">你选的 k</div><div class="v" id="rK">—</div><div class="s" id="rKs">—</div></div>
+        <div class="cell"><div class="k">等价的简约波矢 k′</div><div class="v" id="rKr">—</div><div class="s" id="rKrs">—</div></div>
+        <div class="cell"><div class="k">相邻原子相位差 ka</div><div class="v" id="rPh">—</div><div class="s" id="rPhs">—</div></div>
+        <div class="cell"><div class="k" id="rEk">频率 ω</div><div class="v" id="rE">—</div><div class="s" id="rEs">—</div></div>
+        <div class="cell"><div class="k">群速度 v_g = dω/dk</div><div class="v" id="rV">—</div><div class="s" id="rVs">—</div></div>
+        <div class="cell"><div class="k">这是什么样的波</div><div class="v" id="rW">—</div><div class="s" id="rWs">—</div></div>
+      </div>
+      <p class="note" style="font-size:12.5px;color:var(--muted);margin:0">单位约定:取原子间距 a = 1;k 以 π/a 为单位;格波频率以最高频率 ω_m = 2√(β/m) 为单位;电子能量以 E₀ = ħ²π²/(2ma²)(自由电子在区边界的能量)为单位。</p>
+    </div>
+  </section>
+
+  <section class="card" id="plan">
+    <h2>学好能带论(第 4 章)还需要掌握的物理模型清单</h2>
+    <p style="margin:0;font-size:14px">按建议学习顺序排列。“必备”是直接用得上的,“加分”能帮你理解得更深。每一项都写了它在后面哪一节用到、你要从中带走的那一个核心图像。</p>
+    <div class="plan"><table>
+      <thead><tr><th>模型 / 概念</th><th>需要带走的核心图像(物理上)</th><th>用在</th><th>程度</th></tr></thead>
+      <tbody>
+        <tr><td>1. 平面波与波矢</td><td>e^{ikx} 是一个“处处一样大、相位均匀前进”的行波;k 越大波长越短、动量越大(p = ħk)、动能越大。</td><td>全部</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>2. 自由电子气(索末菲模型)</td><td>没有周期势时 E = ħ²k²/2m 是一条抛物线;电子按能量从低到高填充,填到的最高能量就是费米能。它是近自由电子近似的“零级图像”。</td><td>4-2、4-3、4-7</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>3. 周期性边界条件(玻恩–卡门)</td><td>N 个原子首尾相接成环 ⇒ k 只能取 2πl/(Na);第一布里渊区里正好有 N 个 k(本页步骤 ⑥)。这是数“状态有多少个”的基础。</td><td>4-1、4-7</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>4. 一维单原子链 / 双原子链(第 3 章)</td><td>色散关系 ω(k) 在区边界变平(群速度为 0);双原子链出现声学支、光学支和中间的“频率禁带”——这和电子能带、能隙是同一个故事。</td><td>理解 4-2 的类比</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>5. 傅里叶级数(周期函数 = 一组平面波的叠加)</td><td>周期势 V(x) 可以拆成 Σ Vₙ e^{i2πnx/a};Vₙ 就是“晶格在第 n 个倒格矢上的强度”。不必会算积分,只要知道:第 n 个能隙的大小由 Vₙ 决定。</td><td>4-2、4-3、4-4</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>6. 布拉格反射与驻波</td><td>2a = nλ 时各原子反射的波同相叠加,行波被反射成两种驻波:一种电子云堆在离子上(能量低),一种堆在离子之间(能量高),差值就是能隙(本页步骤 ③⑤)。</td><td>4-2、4-3</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>7. 两态耦合(简并微扰)</td><td>两个能量相同的状态一旦有耦合 V,就会“互相排斥”分裂成 E₀ ± |V|。近自由电子在区边界正是 k 与 k − 2π/a 两个态简并而被 V₁ 耦合,所以能隙 = 2|V₁|。黄昆 式(4-30)就是这个思路。</td><td>4-2、4-3</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>8. 布洛赫波 ψ = e^{ikx}·u(x)</td><td>晶体中的电子是“平面波 × 一个随晶格周期起伏的调制”。相邻原胞的波函数只差一个相位 e^{ika},所以 k 和 k + 2π/a 描写同一个状态——这正是布里渊区的意义。</td><td>4-1</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>9. 克龙尼格–彭尼模型(一维方势阱阵列)</td><td>能严格求解的一维周期势,不用近似就能看到“允许的能带 + 禁带”交替出现,势垒越高,能带越窄。是检验近自由电子和紧束缚两种近似的桥梁。</td><td>4-2 的补充</td><td><span class="lvl s">加分</span></td></tr>
+        <tr><td>10. 氢原子轨道与 H₂⁺ 分子(成键 / 反键)</td><td>两个原子靠近,一个原子能级分裂成两个;N 个原子靠近就分裂成 N 个——挤在一起成为一条能带。原子轨道越局域、重叠越小,能带越窄。这是紧束缚近似(LCAO)的出发点。</td><td>4-5</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>11. 二、三维倒格子与布里渊区(本系列第一个网页)</td><td>面心立方的倒格子是体心立方,反之亦然;记住它们的第一布里渊区形状和高对称点 Γ、X、L、K 的名字,能带图的横轴就是沿这些点走的路径。</td><td>4-3、4-6</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>12. 正交化平面波与“芯电子屏蔽”</td><td>价电子在离子实附近振荡得很厉害,但内层电子把离子的强吸引“抵消”掉一大块,剩下一个很弱的有效势(赝势)——所以近自由电子图像对很多金属意外地好用。</td><td>4-4</td><td><span class="lvl s">加分</span></td></tr>
+        <tr><td>13. 对称性的基本语言</td><td>E(k) = E(−k)(时间反演);E(k) 在倒空间里以倒格矢为周期;晶体有什么旋转、反射对称,能带图就有什么对称。知道“对称操作”是什么就够,不需要群表示论的计算。</td><td>4-6</td><td><span class="lvl s">加分</span></td></tr>
+        <tr><td>14. 态密度与费米–狄拉克分布</td><td>态密度 = 单位能量间隔里有多少个状态;能带平的地方状态挤在一起,态密度大。电子从低到高填满到费米能,费米面就是 k 空间里“填满与没填满”的分界面。</td><td>4-7</td><td><span class="lvl m">必备</span></td></tr>
+        <tr><td>15. 群速度与有效质量</td><td>电子波包以群速度 v = (1/ħ)dE/dk 运动;能带弯曲程度决定“有效质量”,区边界附近甚至可以是负的。第 5 章(准经典运动)会大量用到。</td><td>4-2 → 第 5 章</td><td><span class="lvl s">加分</span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>名词解释(物理意义;正文里带虚线下划线的词可以点开)</h2>
+    <div class="gloss" id="gloss"></div>
+  </section>
+
+  <details class="theory">
+    <summary>原理与公式 <span>一维倒格子 · 布里渊区 · 格波色散 · 等价性 · 布拉格条件 · 近自由电子能隙 · 允许的 k</span></summary>
+    <div class="tb">
+      <section>
+        <h3>1. 一维倒格子与第一布里渊区</h3>
+        <p>正格子格点 x = na,倒格子格点 G = 2πn/a。在 k 轴上,离原点比离其它倒格点都近的区域是</p>
+        <div class="eq">−π/a &lt; k ≤ π/a(宽度 2π/a,正好一个倒格子周期)</div>
+      </section>
+      <section>
+        <h3>2. 一维单原子链的格波(黄昆 式 3-23)</h3>
+        <div class="eq">u<sub>n</sub> = A e<sup>i(ωt − naq)</sup> ,&nbsp; ω = 2√(β/m) |sin(qa/2)|</div>
+        <p>黄昆在第 3 章用 q 表示格波波矢,第 4 章用 k 表示电子波矢,本页统一写作 k。β 是相邻原子间的“弹簧”系数,m 是原子质量。</p>
+      </section>
+      <section>
+        <h3>3. 为什么 k 和 k + 2π/a 等价</h3>
+        <p>原子只在 x = na 处存在。把 k 换成 k + 2πm/a,第 n 个原子的相位多出 2πmn,是 2π 的整数倍,原子的运动一模一样(黄昆 图 3-2)。所以只需要在一个宽 2π/a 的区间里取 k,习惯上取第一布里渊区。</p>
+      </section>
+      <section>
+        <h3>4. 区边界:布拉格条件与驻波</h3>
+        <div class="eq">k = ±nπ/a ⇔ 2a = nλ</div>
+        <p>此时相邻原子反射回来的波相位差为 2π 的整数倍,全部同相叠加,行波被完全反射,向右与向左的波叠加成驻波,群速度 dω/dk = 0。</p>
+      </section>
+      <section>
+        <h3>5. 近自由电子的能隙(黄昆 §4-2)</h3>
+        <div class="eq">E<sub>±</sub> = ħ²k²/2m ± |V<sub>n</sub>| ,&nbsp; E<sub>g</sub> = 2|V<sub>n</sub>| (在 k = nπ/a 处)</div>
+        <p>本页用 9 个平面波对角化求出 E(k),所以不止区边界,整条能带的形状(包括带顶带底变平)都是算出来的。周期势取 V(x) = −2|V₁|cos(2πx/a) − 2|V₂|cos(4πx/a),|V₂| = 0.4|V₁|。</p>
+      </section>
+      <section>
+        <h3>6. 允许的 k 与状态数</h3>
+        <div class="eq">k = 2πl/(Na) ,&nbsp; l 为整数 ;&nbsp; 第一布里渊区中共 N 个</div>
+        <p>相邻允许 k 的间隔 2π/(Na) 随晶体变大而变小,宏观晶体里几乎连续。每条能带里有 N 个 k,算上自旋可容纳 2N 个电子——这是区分金属与绝缘体的关键(第 4、5 章)。</p>
+      </section>
+    </div>
+  </details>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2, PI = Math.PI;
+
+/* ---------------- 名词解释 ---------------- */
+const GL = {
+  '波矢': '描述波的量 k,|k| = 2π/λ。k 越大,波长越短。一维中 k 的正负表示波向右还是向左传播。',
+  '布里渊区': '倒空间中的一块区间。一维时第一布里渊区是 −π/a < k ≤ π/a:离原点比离其它倒格点都近的那一段。晶体中所有不同的波,都能在这个区间里找到唯一的代表。',
+  '倒格子': '一维时就是 k 轴上间隔 2π/a 的一串点 G = 2πn/a。它们对应与原子链周期“合拍”的波:这些波在每个原子处的值都一样。',
+  '简约波矢': '把任意 k 加上或减去 2π/a 的整数倍,搬进第一布里渊区后得到的 k′。k 与 k′ 描述的原子运动(或电子状态)完全相同。',
+  '相位差': '相邻两个原子振动“步调”的差别,等于 ka。相位差每多 2π 就转回原样,所以 ka 只有在 −π 到 π 之间才是“真正不同”的。',
+  '色散关系': '频率(或能量)与波矢的关系 ω(k) 或 E(k)。它告诉你“多长的波会以多快的节奏振动”,是固体物理里最重要的一张图。',
+  '群速度': '波包(也就是能量、信息)传播的速度 v_g = dω/dk,即色散曲线的斜率。区边界处曲线变平,群速度为 0:波不再前进。',
+  '相速度': '波峰移动的速度 ω/k。对原子链来说,它不唯一(k 与 k + 2π/a 给出不同的值),所以没有确定的物理意义;群速度才有。',
+  '驻波': '向右的波和向左的波叠加,波形不再前进,只在原地上下振动的状态。有些点始终不动(波节),有些点振幅最大(波腹)。',
+  '行波': '波形整体朝一个方向前进的波,能把能量带走。',
+  '布拉格反射': '波在周期排列的原子上反射。当相邻原子反射回来的波相差整数个波长(一维:2a = nλ)时,所有反射波同相相加,波被全部反射回来。',
+  '能隙': '能量不允许取的一段区间,也叫禁带。近自由电子图像里,它由区边界处的布拉格反射造成,大小 = 2|Vₙ|。',
+  '能带': '电子允许取的一段连续能量。一维中每个布里渊区对应一条能带。',
+  '格波': '晶格中所有原子集体振动形成的波。它的量子叫“声子”。',
+  '近自由电子': '假设晶体中的周期势很弱,电子基本像自由电子一样运动,只在少数地方(区边界)受到明显影响的近似方法(黄昆 §4-2)。',
+  '玻恩–卡门条件': '把 N 个原子的链首尾相接成一个环,要求波绕一圈回到原处时状态不变。这让 k 只能取 2πl/(Na),共 N 个不同的值。',
+  '布洛赫波': '晶体中电子的波函数形式 ψ = e^{ikx}u(x):一个平面波乘上一个与晶格周期相同的起伏 u(x)。第 4-1 节布洛赫定理的内容。',
+  '扩展区图式': '把第 n 条能带画在第 n 个布里渊区里,看上去像一条被“剪断”的抛物线,最接近自由电子。',
+  '简约区图式': '把所有能带都搬进第一布里渊区画。每个 k 上叠着好几条能带,是能带论最常用的画法。',
+  '周期区图式': '把简约区里的能带在 k 轴上每隔 2π/a 重复一遍,强调 E(k) 本身是 k 的周期函数。'
+};
+$('gloss').innerHTML = Object.entries(GL).map(([k, v]) => `<div><b>${k}</b>${v}</div>`).join('');
+const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; document.body.appendChild(tip);
+let tipFor = null;
+function showTip(el) { const t = el.dataset.t; tip.innerHTML = `<b>${t}</b><br>${GL[t] || ''}`; tip.hidden = false; const r = el.getBoundingClientRect(); const tw = tip.offsetWidth, th = tip.offsetHeight; let x = Math.min(window.innerWidth - tw - 12, Math.max(12, r.left)); let y = r.bottom + 6; if (y + th > window.innerHeight - 8) y = r.top - th - 6; tip.style.left = x + 'px'; tip.style.top = y + 'px'; tipFor = el; }
+document.addEventListener('mouseover', e => { const el = e.target.closest('.term'); if (el) showTip(el); });
+document.addEventListener('mouseout', e => { const el = e.target.closest('.term'); if (el && tipFor === el) { tip.hidden = true; tipFor = null; } });
+document.addEventListener('click', e => { const el = e.target.closest('.term'); if (el) { if (tipFor === el && !tip.hidden) { tip.hidden = true; tipFor = null; } else showTip(el); } else if (!e.target.closest('.tip')) { tip.hidden = true; tipFor = null; } });
+const T = (w, label) => `<span class="term" data-t="${w}">${label || w}</span>`;
+
+/* ---------------- 状态 ---------------- */
+const Z = { step: 1, sys: 'P', k: 0.5, N: 12, V: 0.15, scheme: 'ext', schemeF: 0, schemeTo: 0, t: 0, playing: true, sweep: false, snap: false, eq: true, R: false, free: true };
+const fold = k => { let r = k - 2 * Math.round(k / 2); if (r <= -1 + 1e-12) r += 2; return r; }; // 映射到 (−1, 1]
+const zoneOf = k => Math.max(1, Math.ceil(Math.abs(k) - 1e-12));      // 第几布里渊区
+const fmt = (v, d = 2) => (Math.abs(v) < 5e-13 ? 0 : v).toFixed(d);
+// 格波
+const omegaP = k => Math.abs(Math.sin(PI * k / 2));
+const vgP = k => (PI / 2) * Math.cos(PI * k / 2) * Math.sign(Math.sin(PI * k / 2) || 1); // dω/dk(k 以 π/a 计)
+// 电子:平面波展开 + 雅可比对角化
+const M = 4, NB = 2 * M + 1;
+function Vm(d) { d = Math.abs(d); return d === 1 ? -Z.V : d === 2 ? -0.4 * Z.V : 0; }
+function eigSym(A) {
+  const n = A.length, a = A.map(r => r.slice()), v = A.map((r, i) => r.map((_, j) => (i === j ? 1 : 0)));
+  for (let sweep = 0; sweep < 60; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += a[i][j] * a[i][j];
+    if (off < 1e-22) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(a[p][q]) < 1e-15) continue;
+      const th = (a[q][q] - a[p][p]) / (2 * a[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < n; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < n; k++) { const vkp = v[k][p], vkq = v[k][q]; v[k][p] = c * vkp - s * vkq; v[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  const idx = [...Array(n).keys()].sort((i, j) => a[i][i] - a[j][j]);
+  return { vals: idx.map(i => a[i][i]), vecs: idx.map(i => v.map(r => r[i])) };
+}
+function solveE(kr) { // kr ∈ (−1,1],单位 π/a;能量单位 E₀
+  const H = []; for (let i = 0; i < NB; i++) { H.push([]); for (let j = 0; j < NB; j++) H[i].push(i === j ? Math.pow(kr + 2 * (i - M), 2) : Vm(i - j)); }
+  return eigSym(H);
+}
+let bandCache = null, bandV = -1;
+function bands() {
+  if (bandCache && bandV === Z.V) return bandCache;
+  const n = 401, ks = [], E = [[], [], [], []];
+  for (let i = 0; i < n; i++) { const k = -1 + 2 * i / (n - 1) + (i === 0 ? 1e-9 : 0); ks.push(k); const r = solveE(k); for (let b = 0; b < 4; b++) E[b].push(r.vals[b]); }
+  bandCache = { ks, E }; bandV = Z.V; return bandCache;
+}
+function extOf(kr, b) { for (const s of [0, -1, 1, -2, 2, -3, 3]) { const ke = kr + 2 * s; if (Math.abs(ke) > b - 1e-9 && Math.abs(ke) <= b + 1 + 1e-9) return ke; } return kr; }
+function elState() { const kr = fold(Z.k), b = Math.min(3, zoneOf(Z.k) - 1), r = solveE(kr); return { kr, b, E: r.vals[b], c: r.vecs[b] }; }
+function vgE() { const h = 1e-3, b = Math.min(3, zoneOf(Z.k) - 1), kr = fold(Z.k); const e1 = solveE(kr - h).vals[b], e2 = solveE(kr + h).vals[b]; return (e2 - e1) / (2 * h); }
+
+/* ---------------- 画布 ---------------- */
+let C = {};
+const VARS = ['bg','surface','surface-2','ink','muted','line','accent','atom','kv','kr','wave','wave2','gap','ok','z1','z2','z3','grid','tick','pill','canvas','f-ui','f-num'];
+function readColors() { const cs = getComputedStyle(document.documentElement); VARS.forEach(v => C[v] = cs.getPropertyValue('--' + v).trim()); }
+const cvs = {}; let dpr = 1;
+function setup(id) { const c = $(id); cvs[id] = { c, g: c.getContext('2d'), w: 0, h: 0 }; new ResizeObserver(() => { const r = c.getBoundingClientRect(); dpr = Math.min(devicePixelRatio || 1, 2); Object.assign(cvs[id], { w: r.width, h: r.height }); c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }).observe(c.parentElement); }
+['cvC', 'cvQ', 'cvD', 'cvP'].forEach(setup);
+function begin(id) { const o = cvs[id]; o.g.setTransform(dpr, 0, 0, dpr, 0, 0); o.g.clearRect(0, 0, o.w, o.h); return o; }
+function arrow(g, x1, y1, x2, y2, col, lw = 2.2) {
+  const L = Math.hypot(x2 - x1, y2 - y1); if (L < 3) return;
+  const a = Math.atan2(y2 - y1, x2 - x1), hs = Math.min(9, L * .5);
+  g.strokeStyle = col; g.fillStyle = col; g.lineWidth = lw;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - Math.cos(a) * hs * .8, y2 - Math.sin(a) * hs * .8); g.stroke();
+  g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - Math.cos(a - .45) * hs, y2 - Math.sin(a - .45) * hs); g.lineTo(x2 - Math.cos(a + .45) * hs, y2 - Math.sin(a + .45) * hs); g.closePath(); g.fill();
+}
+function pill(g, txt, x, y, col, align = 'center') {
+  g.font = `600 12px ${C['f-ui']}`; const tw = g.measureText(txt).width + 10, h = 19;
+  const x0 = align === 'center' ? x - tw / 2 : align === 'right' ? x - tw : x;
+  g.fillStyle = C.pill; g.beginPath(); g.roundRect ? g.roundRect(x0, y - h / 2, tw, h, 4) : g.rect(x0, y - h / 2, tw, h); g.fill();
+  g.fillStyle = col; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, x0 + 5, y + .5);
+}
+const kLab = k => { const v = +k.toFixed(2); if (v === 0) return '0'; if (v === 1) return 'π/a'; if (v === -1) return '−π/a'; return (v < 0 ? '−' : '') + Math.abs(v) + 'π/a'; };
+
+/* ---------------- 实空间 ---------------- */
+function drawChain() {
+  const o = begin('cvC'), g = o.g, W = o.w, H = o.h, small = W < 600;
+  const n0 = small ? 9 : 13, L = 26, R = 26, X = x => L + x / (n0 - 1) * (W - L - R), sx = (W - L - R) / (n0 - 1);
+  const yc = H * 0.5, amp = H * 0.28, t = Z.t;
+  // 原子平衡位置线
+  g.strokeStyle = C.tick; g.setLineDash([3, 5]); g.lineWidth = 1; g.beginPath(); g.moveTo(X(0) - 10, yc); g.lineTo(X(n0 - 1) + 10, yc); g.stroke(); g.setLineDash([]);
+  g.fillStyle = C.muted; g.font = `${small ? 10 : 11}px ${C['f-num']}`; g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let n = 0; n < n0; n++) g.fillText(`${n}a`, X(n), H - 16);
+  const k = Z.k, kr = fold(k);
+  if (Z.sys === 'P') {
+    const w = omegaP(k) * PI * 1.2, ph = w * t;
+    const u = (x, kk) => Math.cos(ph - PI * kk * x);
+    const curve = (kk, col, lw, dash) => { g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash); g.beginPath(); for (let i = 0; i <= 600; i++) { const x = (n0 - 1) * i / 600, y = yc - u(x, kk) * amp; i ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke(); g.setLineDash([]); };
+    if (Z.eq && Math.abs(k - kr) > 1e-9) curve(k, C.kv, 1.6, [6, 4]);
+    curve(kr, C.kr, 2.2, []);
+    // 弹簧
+    g.strokeStyle = C.tick; g.lineWidth = 1;
+    for (let n = 0; n < n0 - 1; n++) { const y1 = yc - u(n, k) * amp, y2 = yc - u(n + 1, k) * amp; g.beginPath(); for (let j = 0; j <= 16; j++) { const f = j / 16, x = X(n) + sx * f, y = y1 + (y2 - y1) * f + (j % 2 ? 3 : -3) * (j > 1 && j < 15); j ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+    for (let n = 0; n < n0; n++) { const y = yc - u(n, k) * amp; g.fillStyle = C.atom; g.beginPath(); g.arc(X(n), y, small ? 7 : 9, 0, TAU); g.fill(); g.strokeStyle = C.canvas; g.lineWidth = 1.5; g.stroke(); }
+    // 相邻相位差标注
+    if (sx > 40) { const y0 = H * 0.1; arrow(g, X(0), y0, X(1), y0, C.muted, 1.2); g.fillStyle = C.muted; g.font = `11px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(`相位差 ka = ${fmt(kr)}π`, (X(0) + X(1)) / 2, y0 - 2); }
+    if (Math.abs(Math.abs(kr) - 1) < 1e-6) pill(g, '相邻原子正好反向:驻波,波不前进(群速度 0)', W / 2, H * 0.1, C.gap);
+  } else {
+    // 电子
+    const st = elState(), c = st.c, E = st.E, ph = E * t * 0.9;
+    const psi = x => { let re = 0, im = 0; for (let m = 0; m < NB; m++) { const q = PI * (st.kr + 2 * (m - M)) * x; re += c[m] * Math.cos(q); im += c[m] * Math.sin(q); } return [re, im]; };
+    // 势能
+    if (Z.V > 0) { g.strokeStyle = C.muted; g.globalAlpha = .45; g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i <= 400; i++) { const x = (n0 - 1) * i / 400, v = -2 * Z.V * Math.cos(TAU * x) - 0.8 * Z.V * Math.cos(2 * TAU * x); const y = H * 0.86 - v / 0.56 * H * 0.08; i ? g.lineTo(X(x), y) : g.moveTo(X(x), y); } g.stroke(); g.globalAlpha = 1; g.fillStyle = C.muted; g.font = `10.5px ${C['f-ui']}`; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillText('周期势 V(x):离子处最低', X(0), H * 0.78); }
+    // |ψ|²
+    const samp = []; let mx = 0; for (let i = 0; i <= 600; i++) { const x = (n0 - 1) * i / 600, p = psi(x), d = p[0] * p[0] + p[1] * p[1]; samp.push([x, p, d]); mx = Math.max(mx, d, Math.abs(p[0]), Math.abs(p[1])); }
+    const dsc = amp * 1.15 / Math.max(2, mx * 1.0), psc = amp * 0.9 / Math.sqrt(Math.max(1, mx));
+    g.fillStyle = C.wave2; g.globalAlpha = .18; g.beginPath(); g.moveTo(X(0), yc + amp * 0.95);
+    samp.forEach(([x, , d]) => g.lineTo(X(x), yc + amp * 0.95 - d * dsc)); g.lineTo(X(n0 - 1), yc + amp * 0.95); g.closePath(); g.fill(); g.globalAlpha = 1;
+    g.strokeStyle = C.wave2; g.lineWidth = 1.6; g.beginPath(); samp.forEach(([x, , d], i) => { const y = yc + amp * 0.95 - d * dsc; i ? g.lineTo(X(x), y) : g.moveTo(X(x), y); }); g.stroke();
+    // Re ψ(x,t)
+    g.strokeStyle = C.wave; g.lineWidth = 2.2; g.beginPath();
+    samp.forEach(([x, p], i) => { const re = p[0] * Math.cos(ph) + p[1] * Math.sin(ph), y = yc - re * psc; i ? g.lineTo(X(x), y) : g.moveTo(X(x), y); }); g.stroke();
+    // 离子
+    for (let n = 0; n < n0; n++) { g.fillStyle = C.atom; g.beginPath(); g.arc(X(n), yc, small ? 7 : 8.5, 0, TAU); g.fill(); g.fillStyle = C.canvas; g.font = `700 ${small ? 11 : 12}px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('+', X(n), yc + .5); }
+    if (Math.abs(Math.abs(st.kr) - 1) < 1e-6 && Z.V > 0) pill(g, st.b % 2 === 0 ? '区边界·下能带:电子云堆在离子上(能量低)' : '区边界·上能带:电子云堆在离子之间(能量高)', W / 2, H * 0.08, C.gap);
+  }
+}
+
+/* ---------------- k 空间数轴 ---------------- */
+let QX = null;
+function drawQ() {
+  const o = begin('cvQ'), g = o.g, W = o.w, H = o.h, small = W < 600;
+  const KM = 3.25, L = 18, R = 18, X = k => L + (k + KM) / (2 * KM) * (W - L - R);
+  QX = { L, R, W, KM };
+  const ya = H * 0.62;
+  // 区着色
+  const zc = [C.z1, C.z2, C.z3];
+  for (let z = 1; z <= 3; z++) { g.fillStyle = zc[z - 1]; for (const s of [-1, 1]) { const a = X(s * (z - 1)), b = X(s * z); g.fillRect(Math.min(a, b), H * 0.18, Math.abs(b - a), H * 0.62); } }
+  g.font = `600 ${small ? 10.5 : 12}px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = C.accent;
+  g.fillText(small ? '第一区' : '第一布里渊区', X(0), H * 0.19);
+  if (!small) { g.fillStyle = C.muted; g.fillText('第二区', X(1.5), H * 0.19); g.fillText('第二区', X(-1.5), H * 0.19); g.fillText('第三区', X(2.5), H * 0.19); g.fillText('第三区', X(-2.5), H * 0.19); }
+  // 轴
+  g.strokeStyle = C.ink; g.lineWidth = 1.4; g.beginPath(); g.moveTo(X(-KM), ya); g.lineTo(X(KM), ya); g.stroke();
+  g.fillStyle = C.muted; g.font = `${small ? 10 : 11}px ${C['f-num']}`; g.textBaseline = 'top';
+  for (let k = -3; k <= 3; k++) { g.strokeStyle = C.tick; g.beginPath(); g.moveTo(X(k), ya - 5); g.lineTo(X(k), ya + 5); g.stroke(); g.fillText(k === 0 ? '0' : (k % 2 ? kLab(k) : `${k > 0 ? '' : '−'}${Math.abs(k / 2) === 1 ? '' : Math.abs(k / 2)}2π/a`), X(k), ya + 8); }
+  // 区边界(中垂线)
+  g.strokeStyle = C.accent; g.lineWidth = 1.5; g.setLineDash([4, 3]);
+  for (const k of [-1, 1]) { g.beginPath(); g.moveTo(X(k), H * 0.18); g.lineTo(X(k), H * 0.8); g.stroke(); }
+  g.setLineDash([]);
+  // 倒格点
+  for (const k of [-2, 0, 2]) { g.fillStyle = C.kr; g.beginPath(); g.arc(X(k), ya, 6.5, 0, TAU); g.fill(); g.strokeStyle = C.canvas; g.lineWidth = 1.5; g.stroke(); }
+  if (Z.step === 1) {
+    g.font = `11px ${C['f-ui']}`;
+    arrow(g, X(0), ya - 16, X(2) - 6, ya - 16, C.kr, 1.5); arrow(g, X(0), ya - 16, X(-2) + 6, ya - 16, C.kr, 1.5);
+    pill(g, '倒格点 G = ±2π/a', X(2), ya - 30, C.kr); pill(g, '中点 = 区边界', X(1), H * 0.88, C.accent);
+  }
+  // 反射强度 R(k)
+  if (Z.R) {
+    const N = Math.max(Z.N, 6), Rk = k => { let re = 0, im = 0; for (let n = 0; n < N; n++) { re += Math.cos(TAU * k * n); im += Math.sin(TAU * k * n); } return Math.hypot(re, im) / N; };
+    g.strokeStyle = C.gap; g.lineWidth = 1.8; g.beginPath();
+    for (let i = 0; i <= 900; i++) { const k = -KM + 2 * KM * i / 900, y = ya - 4 - Rk(k) * H * 0.38; i ? g.lineTo(X(k), y) : g.moveTo(X(k), y); }
+    g.stroke(); g.fillStyle = C.gap; g.font = `11px ${C['f-ui']}`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('红线:N 个原子反射波叠加后的强度', X(-KM) + 4, H * 0.02);
+  }
+  // 允许的 k
+  if (Z.step === 6 || Z.snap) {
+    for (let l = -Math.floor(Z.N / 2) + 1; l <= Math.floor(Z.N / 2); l++) { const kk = 2 * l / Z.N; g.fillStyle = C.ok; g.beginPath(); g.arc(X(kk), ya, 3.6, 0, TAU); g.fill(); }
+    g.fillStyle = C.ok; g.font = `600 11.5px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText(`绿点:允许的 k,第一区内正好 ${Z.N} 个 = 原子数`, X(0), H * 0.17);
+  }
+  // 当前 k 与 k′
+  const k = Z.k, kr = fold(k);
+  const tri = (x, y, col, up) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y + (up ? 12 : -12)); g.lineTo(x + 7, y + (up ? 12 : -12)); g.closePath(); g.fill(); };
+  if (Math.abs(k - kr) > 1e-9) {
+    const x1 = X(k), x2 = X(kr), yA = H * 0.94;
+    g.strokeStyle = C.kr; g.lineWidth = 1.6; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x1, ya + 12); g.quadraticCurveTo((x1 + x2) / 2, yA + 4, x2, ya + 14); g.stroke(); g.setLineDash([]);
+    const sh = Math.round((kr - k) / 2);
+    pill(g, `${sh > 0 ? '+' : '−'}${Math.abs(sh) === 1 ? '' : Math.abs(sh)}2π/a`, (x1 + x2) / 2, yA - 8, C.kr);
+    tri(x2, ya + 2, C.kr, true);
+  }
+  tri(X(k), ya - 2, C.kv, false);
+  g.fillStyle = C.kv; g.font = `700 13px "Times New Roman",serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.fillText('k', X(k), ya - 16);
+}
+{
+  const c = $('cvQ'); let drag = false;
+  const setFrom = e => { if (!QX) return; const r = c.getBoundingClientRect(); const k = ((e.clientX - r.left - QX.L) / (QX.W - QX.L - QX.R)) * 2 * QX.KM - QX.KM; setK(Math.max(-3, Math.min(3, k))); };
+  c.addEventListener('pointerdown', e => { drag = true; c.setPointerCapture(e.pointerId); Z.sweep = false; setFrom(e); });
+  c.addEventListener('pointermove', e => { if (drag) setFrom(e); });
+  c.addEventListener('pointerup', () => drag = false); c.addEventListener('pointercancel', () => drag = false);
+}
+
+/* ---------------- 色散图 ---------------- */
+let DX = null;
+function drawD() {
+  const o = begin('cvD'), g = o.g, W = o.w, H = o.h, small = W < 420;
+  const P = Z.sys === 'P', red = !P && Z.scheme === 'red' && Z.schemeF > 0.999;
+  const kmin = P ? -3 : (Z.scheme === 'red' ? -1.6 + 1.4 * 0 : -3), kmax = -kmin;
+  const L = 42, R = 12, Tm = 14, B = 30, pw = W - L - R, ph = H - Tm - B;
+  const KM = P ? 3 : 3;
+  const X = k => L + (k + KM) / (2 * KM) * pw;
+  const emax = P ? 1.15 : 4.4, Y = e => Tm + ph - e / emax * ph;
+  DX = { X, Y, L, R, pw, KM };
+  // 区着色
+  const zc = [C.z1, C.z2, C.z3];
+  for (let z = 1; z <= 3; z++) { g.fillStyle = zc[z - 1]; g.globalAlpha = .55; for (const s of [-1, 1]) { const a = X(s * (z - 1)), b = X(s * z); g.fillRect(Math.min(a, b), Tm, Math.abs(b - a), ph); } }
+  g.globalAlpha = 1;
+  // 网格与坐标
+  g.strokeStyle = C.grid; g.lineWidth = 1; g.fillStyle = C.muted; g.font = `${small ? 9.5 : 10.5}px ${C['f-num']}`;
+  g.textAlign = 'center'; g.textBaseline = 'top';
+  for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(X(k), Tm); g.lineTo(X(k), Tm + ph); g.stroke(); if (!small || k % 1 === 0) g.fillText(k === 0 ? '0' : `${k}π/a`.replace('1π', 'π').replace('-', '−'), X(k), Tm + ph + 4); }
+  g.textAlign = 'right'; g.textBaseline = 'middle';
+  const es = P ? 0.25 : 1; for (let e = 0; e <= emax + 1e-9; e += es) { g.beginPath(); g.moveTo(L, Y(e)); g.lineTo(L + pw, Y(e)); g.stroke(); g.fillText(P ? e.toFixed(2) : e.toFixed(0), L - 5, Y(e)); }
+  g.strokeStyle = C.tick; g.beginPath(); g.moveTo(L, Tm); g.lineTo(L, Tm + ph); g.lineTo(L + pw, Tm + ph); g.stroke();
+  g.fillStyle = C.muted; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText(P ? 'ω / ω_m' : 'E / E₀', L + 4, Tm + 2);
+  g.strokeStyle = C.accent; g.setLineDash([4, 3]); g.lineWidth = 1.3; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(X(k), Tm); g.lineTo(X(k), Tm + ph); g.stroke(); } g.setLineDash([]);
+  g.save(); g.beginPath(); g.rect(L, Tm, pw, ph); g.clip();
+  if (P) {
+    if (Z.free) { g.strokeStyle = C.muted; g.setLineDash([5, 4]); g.lineWidth = 1.3; g.beginPath(); g.moveTo(X(-KM), Y(PI / 2 * KM)); g.lineTo(X(0), Y(0)); g.lineTo(X(KM), Y(PI / 2 * KM)); g.stroke(); g.setLineDash([]); }
+    // 区外淡、区内实
+    const seg = (a, b, col, lw, alpha) => { g.strokeStyle = col; g.lineWidth = lw; g.globalAlpha = alpha; g.beginPath(); for (let i = 0; i <= 300; i++) { const k = a + (b - a) * i / 300, y = Y(omegaP(k)); i ? g.lineTo(X(k), y) : g.moveTo(X(k), y); } g.stroke(); g.globalAlpha = 1; };
+    seg(-3, 3, C.wave, 2, .35); seg(-1, 1, C.wave, 3, 1);
+  } else {
+    const bc = bands(), cols = [C.wave, C.wave2, C.ok, C.kv];
+    if (Z.free) { g.strokeStyle = C.muted; g.setLineDash([5, 4]); g.lineWidth = 1.2; g.beginPath(); for (let i = 0; i <= 300; i++) { const k = -KM + 2 * KM * i / 300; i ? g.lineTo(X(k), Y(k * k)) : g.moveTo(X(k), Y(k * k)); } g.stroke(); g.setLineDash([]); }
+    const f = Z.schemeF; // 0 = 扩展区,1 = 简约区
+    for (let b = 0; b < 3; b++) {
+      g.strokeStyle = cols[b]; g.lineWidth = 2.6;
+      // 扩展区里的位置 → 简约区位置,按 f 插值;两个半支分别画
+      for (const side of [-1, 1]) {
+        g.beginPath(); let started = false;
+        for (let i = 0; i < bc.ks.length; i++) {
+          const kr = bc.ks[i], ke = extOf(kr, b); if (Math.sign(ke || 1) !== side && b > 0) continue; if (b === 0 && Math.sign(kr || 1) !== side) continue;
+          const kd = ke + (kr - ke) * f, y = Y(bc.E[b][i]);
+          started ? g.lineTo(X(kd), y) : (g.moveTo(X(kd), y), started = true);
+        }
+        g.stroke();
+      }
+      if (Z.scheme === 'per' && f > 0.999) { g.globalAlpha = .45; for (const s of [-2, 2]) { g.beginPath(); bc.ks.forEach((kr, i) => { const x = X(kr + s), y = Y(bc.E[b][i]); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); } g.globalAlpha = 1; }
+    }
+    // 能隙标注
+    if (Z.V > 0.02) {
+      const r1 = solveE(1), r2 = solveE(0);
+      for (const [kx, lo, hi, lab] of [[1, r1.vals[0], r1.vals[1], 'E_g = 2|V₁|'], [f > 0.5 ? 0 : 2, r2.vals[1], r2.vals[2], '第二个能隙(来自 V₂)']]) {
+        const x = X(kx) + 6; g.fillStyle = C.gap; g.globalAlpha = .18; g.fillRect(L, Y(hi), pw, Y(lo) - Y(hi)); g.globalAlpha = 1;
+        g.strokeStyle = C.gap; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, Y(lo)); g.lineTo(x, Y(hi)); g.stroke();
+        if (Y(lo) - Y(hi) > 10) { g.fillStyle = C.gap; g.font = `600 11px ${C['f-ui']}`; g.textAlign = x > L + pw * 0.7 ? 'right' : 'left'; if (x > L + pw * 0.7) { g.fillText(lab, x - 10, (Y(lo) + Y(hi)) / 2 - 12); continue; } g.textBaseline = 'middle'; g.fillText(lab, x + 4, (Y(lo) + Y(hi)) / 2); }
+      }
+    }
+  }
+  // 当前点
+  let kx, ey, slope;
+  if (P) { kx = Z.k; ey = omegaP(Z.k); slope = vgP(Z.k); const kr = fold(Z.k); if (Math.abs(kr - Z.k) > 1e-9) { g.fillStyle = C.kr; g.beginPath(); g.arc(X(kr), Y(ey), 6, 0, TAU); g.fill(); g.strokeStyle = C.kr; g.setLineDash([3, 3]); g.lineWidth = 1.2; g.beginPath(); g.moveTo(X(Z.k), Y(ey)); g.lineTo(X(kr), Y(ey)); g.stroke(); g.setLineDash([]); } }
+  else { const st = elState(); kx = extOf(st.kr, st.b); kx = kx + (st.kr - kx) * Z.schemeF; ey = st.E; slope = vgE(); }
+  const x0 = X(kx), y0 = Y(ey), dx = 34, dy = slope * (dx / pw * 2 * KM) / emax * ph;
+  g.strokeStyle = C.kv; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x0 - dx, y0 + dy); g.lineTo(x0 + dx, y0 - dy); g.stroke();
+  g.fillStyle = C.kv; g.strokeStyle = C.canvas; g.lineWidth = 2; g.beginPath(); g.arc(x0, y0, 7, 0, TAU); g.fill(); g.stroke();
+  g.restore();
+}
+{
+  const c = $('cvD'); let drag = false;
+  const setFrom = e => { if (!DX) return; const r = c.getBoundingClientRect(); let k = (e.clientX - r.left - DX.L) / DX.pw * 2 * DX.KM - DX.KM; if (Z.sys === 'E' && Z.scheme !== 'ext') { const b = Math.min(3, zoneOf(Z.k) - 1); k = extOf(Math.max(-1, Math.min(1, k)), b); } setK(Math.max(-3, Math.min(3, k))); };
+  c.addEventListener('pointerdown', e => { drag = true; c.setPointerCapture(e.pointerId); Z.sweep = false; setFrom(e); });
+  c.addEventListener('pointermove', e => { if (drag) setFrom(e); });
+  c.addEventListener('pointerup', () => drag = false); c.addEventListener('pointercancel', () => drag = false);
+}
+
+/* ---------------- 相位钟 + 反射叠加 ---------------- */
+function drawP() {
+  const o = begin('cvP'), g = o.g, W = o.w, H = o.h;
+  const k = Z.k, kr = fold(k);
+  // 左:相位钟
+  const cx = W * 0.25, cy = H * 0.52, r = Math.min(W * 0.2, H * 0.36);
+  g.strokeStyle = C.line; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+  g.fillStyle = C.muted; g.font = `11px ${C['f-ui']}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('0', cx + r + 10, cy); g.fillText('π', cx - r - 10, cy); g.fillText('π/2', cx, cy - r - 10); g.fillText('−π/2', cx, cy + r + 10);
+  const a = PI * k;
+  arrow(g, cx, cy, cx + Math.cos(a) * r * 0.92, cy - Math.sin(a) * r * 0.92, C.kv, 2.6);
+  g.fillStyle = C.ink; g.font = `600 12px ${C['f-ui']}`; g.textBaseline = 'top';
+  g.fillText(`ka = ${fmt(k)}π`, cx, cy + r + 22 > H - 16 ? H - 30 : cy + r + 22);
+  if (Math.abs(k - kr) > 1e-9) { g.fillStyle = C.kr; g.fillText(`≡ ${fmt(kr)}π(转了整圈)`, cx, Math.min(H - 16, cy + r + 38)); }
+  // 右:反射波相加
+  const N = Math.max(8, Z.N), ox = W * 0.56, oy = H * 0.5, len = Math.min(W * 0.4, H * 0.8) / N * 0.95;
+  let x = ox, y = oy; g.lineWidth = 1.6;
+  for (let n = 0; n < N; n++) { const ang = TAU * k * n, nx = x + Math.cos(ang) * len, ny = y - Math.sin(ang) * len; g.strokeStyle = `hsl(${(n / N) * 300},60%,55%)`; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); x = nx; y = ny; }
+  const Rk = Math.hypot(x - ox, y - oy) / (N * len);
+  arrow(g, ox, oy, x, y, C.gap, 2.4);
+  g.fillStyle = C.ink; g.font = `600 12px ${C['f-ui']}`; g.textAlign = 'left'; g.textBaseline = 'top';
+  g.fillText(`${N} 个原子反射波`, W * 0.55, 6); g.fillStyle = C.gap; g.fillText(`合成强度 ${(Rk * 100).toFixed(0)}%`, W * 0.55, 22);
+}
+
+/* ---------------- 步骤说明 ---------------- */
+const LESSON = {
+  1: { set: { sys: 'P', k: 0.5, R: false }, h: '① 第一布里渊区:一段长 2π/a 的区间', body: () => `<p>一维晶格的${T('倒格子')}是 k 轴上间隔 2π/a 的一串点(中间数轴上的紫点)。从原点出发,向两侧最近的倒格点 ±2π/a 连线,取连线的<b>中点</b>(垂直平分线),围出的区间</p><p style="text-align:center;font-family:'Times New Roman',serif;font-size:17px">−π/a &lt; k ≤ π/a</p><p>就是<b>第一${T('布里渊区')}</b>。再往外依次是第二区、第三区,每个区的总长度都是 2π/a。</p>`, tr: '在中间数轴上左右拖动 k,看看 k 落在第几区;注意第二区是由左右<b>两段</b>拼成的。' },
+  2: { set: { sys: 'P', k: 1.6, eq: true, R: false }, h: '② 波矢的等价:为什么只看区内就够了', body: () => `<p>原子只坐落在 x = 0, a, 2a, … 这些位置。实空间里粉色虚线是你选的 k = 1.6π/a 的波,紫色实线是 k′ = −0.4π/a 的波:两条曲线长得完全不一样,却<b>穿过每一个原子的同一个位置</b>——原子的运动没有任何区别。</p><p>原因在右下的${T('相位差', '相位钟')}:相邻原子的相位差 ka 多转一整圈(2π)就回到原处。所以 k 与 k ± 2π/a 是“同一个波”,任何 k 都能搬进第一区找到唯一的代表 k′,叫${T('简约波矢')}(黄昆 图 3-2)。</p>`, tr: '把 k 从 0 一直拖到 3π/a,盯着相位钟:指针转过 π 之后又从 −π 那边回来了。' },
+  3: { set: { sys: 'P', k: 1, R: true, eq: false }, h: '③ 边界上的物理奇观:驻波与布拉格反射', body: () => `<p>k = π/a 时波长 λ = 2a。看实空间:<b>相邻原子永远反向运动</b>,波形不再前进——这是一个${T('驻波')},能量不再传播,色散曲线在这里变平,${T('群速度')}为 0。</p><p>为什么?右下右图把每个原子反射回来的小波一个接一个首尾相连:一般的 k,它们方向各异,绕成一个小圈,互相抵消;只有在 k = nπ/a(即 2a = nλ),所有小波<b>方向一致</b>,连成一条长直线——波被全部反射回来(${T('布拉格反射')})。向右的波和反射回来的向左的波叠加,就成了驻波。中间数轴上的红线是不同 k 的反射强度,尖峰正好落在区边界上。</p>`, tr: '慢慢把 k 从 0.8 拖到 1.2,看右下右图的“直线”怎样突然伸直又卷回去;再把 N 调大,尖峰会变得更窄。' },
+  4: { set: { sys: 'P', k: 0.3, R: false, eq: true, sweep: true }, h: '④ 色散关系联动:ω 与 k 的“一一对应”', body: () => `<p>左下是一维单原子链的${T('色散关系')} ω = ω_m|sin(ka/2)|(黄昆 式 3-23)。深色是第一区内的部分;区外的浅色只是它的<b>周期重复</b>——这本身就说明区外没有新东西。</p><ul><li>k 很小(波长很长)时,曲线贴着虚线 ω = v_s|k|,原子链就像连续的弹性绳,这就是声波。</li><li>k 增大,曲线越来越弯,到区边界变平:${T('群速度')}(切线斜率)降到 0,波变成驻波。</li><li>最高频率 ω_m = 2√(β/m):原子链“抖”得再快也只能到这里。</li></ul>`, tr: '已打开“自动扫描 k”。看左下的切线(斜率 = 群速度)怎样随 k 变平,同时上面原子从“整体平移”变成“相邻反向”。' },
+  5: { set: { sys: 'E', k: 0.6, V: 0.15, scheme: 'ext', R: false }, h: '⑤ 电子:能带的折叠与能隙(通向 §4-2)', body: () => `<p>换成电子。没有周期势时,自由电子 E = ħ²k²/2m 是一条抛物线(灰色虚线)。加入弱周期势后(${T('近自由电子')}近似),在区边界 k = nπ/a 处满足布拉格条件,向右、向左两个波被耦合,形成两种驻波:</p><ul><li><b>cos 型</b>:电子云堆在正离子上,能量降低 |V₁|;</li><li><b>sin 型</b>:电子云堆在离子之间,能量升高 |V₁|。</li></ul><p>两者之差就是${T('能隙')} E_g = 2|V₁|。点“折叠动画”,看扩展区里被剪断的抛物线怎样平移 2π/a 的整数倍,叠进第一区,变成一条条${T('能带')}。</p>`, tr: '把 k 慢慢拖过 π/a:能量突然跳过能隙,上图的电子云(橙色)从“堆在离子上”跳到“堆在离子之间”。再把 |V₁| 调成 0,能隙消失。' },
+  6: { set: { sys: 'P', k: 0.5, snap: true, R: false }, h: '⑥ 一个区里有多少个状态?', body: () => `<p>真实晶体有限长。玻恩–卡门把 N 个原子首尾接成环(${T('玻恩–卡门条件')}),波绕一圈必须回到原样,于是 k 只能取 k = 2πl/(Na)。中间数轴上的绿点就是允许的 k:<b>第一布里渊区里正好有 ${Z.N} 个</b>,与原子数相同。</p><p>这就是“每条能带有 N 个状态”的来历:原子链有 N 个原子,就有 N 种不同的集体振动方式;电子则每条能带有 N 个 k,算上自旋可以放 2N 个电子。能带填满还是半满,决定了是绝缘体还是金属(§4-7、第 5 章)。</p>`, tr: '拖动 N,数一数绿点;k 现在只能停在绿点上。N 越大,点越密——宏观晶体里 N ≈ 10²³,k 几乎是连续的。' },
+  7: { set: { sys: 'E', k: 1, V: 0.15, scheme: 'red' }, h: '⑦ 学能带论的清单', body: () => `<p>布里渊区搭好的框架,在第 4 章会这样用:</p><ul><li><b>4-1 布洛赫定理</b>:电子态由 k 标记,k 只需在第一布里渊区内取(就是步骤 ②)。</li><li><b>4-2、4-3 近自由电子</b>:区边界处的布拉格反射产生能隙(步骤 ③⑤)。</li><li><b>4-5 紧束缚</b>:从另一端出发,原子能级展宽成能带。</li><li><b>4-7 态密度和费米面</b>:每条能带 N 个 k(步骤 ⑥),电子按能量填进去。</li></ul><p>页面下方列出了学好这些内容还需要掌握的 15 个物理模型和概念。</p>`, tr: '先往下看“清单”;回到上面任意步骤都可以继续玩。' }
+};
+function setStep(s) {
+  Z.step = s; const L = LESSON[s]; Object.assign(Z, { sweep: false, snap: false }, L.set);
+  if (L.set.scheme) { Z.scheme = L.set.scheme; Z.schemeF = Z.schemeTo = Z.scheme === 'ext' ? 0 : 1; }
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.s === s)));
+  sync();
+  if (s === 7) $('plan').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => setStep(+b.dataset.s));
+
+/* ---------------- 控制 ---------------- */
+function setK(k) { if (Z.snap) { const st = 2 / Z.N; const kr = fold(k), off = k - kr; k = Math.round(kr / st) * st + off; } Z.k = +k.toFixed(6); syncLite(); }
+$('kS').oninput = e => { Z.sweep = false; setK(+e.target.value); };
+$('nS').oninput = e => { Z.N = +e.target.value; if (Z.snap) setK(Z.k); sync(); };
+$('vS').oninput = e => { Z.V = +e.target.value; sync(); };
+$('bPlay').onclick = () => { Z.playing = !Z.playing; sync(); };
+$('bSweep').onclick = () => { Z.sweep = !Z.sweep; sync(); };
+$('bFold').onclick = () => { if (Z.sys !== 'E') { Z.sys = 'E'; } Z.scheme = Z.schemeF > 0.5 ? 'ext' : 'red'; Z.schemeTo = Z.scheme === 'ext' ? 0 : 1; sync(); };
+$('bEdge').onclick = () => { Z.sweep = false; setK(1); };
+$('cSnap').onchange = e => { Z.snap = e.target.checked; if (Z.snap) setK(Z.k); sync(); };
+$('cEq').onchange = e => { Z.eq = e.target.checked; };
+$('cR').onchange = e => { Z.R = e.target.checked; };
+$('cFree').onchange = e => { Z.free = e.target.checked; };
+$('sysP').onclick = () => { Z.sys = 'P'; sync(); };
+$('sysE').onclick = () => { Z.sys = 'E'; sync(); };
+document.querySelectorAll('#schemeSeg button').forEach(b => b.onclick = () => { Z.scheme = b.dataset.sc; Z.schemeTo = Z.scheme === 'ext' ? 0 : 1; sync(); });
+
+function sync() {
+  const L = LESSON[Z.step];
+  $('lesson').innerHTML = `<h3>${L.h}</h3>${L.body()}<div class="try"><b>试一试:</b>${L.tr}</div>`;
+  $('sysP').setAttribute('aria-pressed', String(Z.sys === 'P')); $('sysE').setAttribute('aria-pressed', String(Z.sys === 'E'));
+  document.querySelectorAll('#schemeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(Z.sys === 'E' && b.dataset.sc === Z.scheme)); b.disabled = Z.sys !== 'E'; });
+  $('nS').value = Z.N; $('onS').textContent = Z.N;
+  $('vS').value = Z.V; $('ovS').textContent = Z.V.toFixed(2) + ' E₀'; $('vField').hidden = Z.sys !== 'E';
+  $('bPlay').textContent = Z.playing ? '暂停' : '播放'; $('bSweep').textContent = Z.sweep ? '停止扫描' : '自动扫描 k';
+  $('bFold').textContent = Z.sys === 'E' && Z.schemeTo === 1 ? '展开回扩展区' : '折叠动画(电子)';
+  $('cSnap').checked = Z.snap; $('cEq').checked = Z.eq; $('cR').checked = Z.R; $('cFree').checked = Z.free;
+  $('chainSub').textContent = Z.sys === 'P' ? '原子的位移画成竖直方向便于观看(黄昆 图 3-2 的画法)' : '+ 为正离子;蓝线 = 波函数实部 Re ψ,橙色 = 电子出现的概率 |ψ|²';
+  $('chainLeg').innerHTML = Z.sys === 'P'
+    ? '<span><i style="border-color:var(--kr)"></i>简约波矢 k′ 的波</span><span><i class="d" style="border-color:var(--kv)"></i>你选的 k 的波(不在第一区时才出现)</span><span>● 原子(它们只“认识”自己所在位置的值)</span>'
+    : '<span><i style="border-color:var(--wave)"></i>Re ψ(随时间振荡)</span><span><b class="sq" style="background:var(--wave2);opacity:.5"></b>|ψ|²:电子云</span><span><i style="border-color:var(--muted)"></i>周期势 V(x)</span>';
+  $('dTitle').textContent = Z.sys === 'P' ? '色散关系 ω(k):一维单原子链' : '能带 E(k):近自由电子';
+  $('dSub').textContent = Z.sys === 'P' ? '洋红线是切线,斜率 = 群速度' : '点或拖图上任意处可选 k';
+  $('dLeg').innerHTML = Z.sys === 'P'
+    ? '<span><i style="border-color:var(--wave)"></i>ω(k)</span><span><i class="d" style="border-color:var(--muted)"></i>连续介质 ω = v_s|k|</span><span><i style="border-color:var(--kv)"></i>当前点与切线</span>'
+    : '<span><i style="border-color:var(--wave)"></i>第 1 能带</span><span><i style="border-color:var(--wave2)"></i>第 2 能带</span><span><i style="border-color:var(--ok)"></i>第 3 能带</span><span><i class="d" style="border-color:var(--muted)"></i>自由电子</span><span><b class="sq" style="background:var(--gap);opacity:.35"></b>能隙</span>';
+  syncLite();
+}
+let lastRO = 0;
+function syncLite(force = true) {
+  const now = performance.now(); if (!force && now - lastRO < 90) return; lastRO = now;
+  const k = Z.k, kr = fold(k);
+  $('kS').value = k; $('okS').textContent = `${fmt(k)} π/a(第 ${zoneOf(k)} 区)`;
+  $('rK').textContent = `${fmt(k)} π/a`; $('rKs').textContent = Math.abs(k) < 1e-9 ? '无限长的波' : `波长 λ = 2a/|k| = ${(2 / Math.abs(k)).toFixed(2)} a,第 ${zoneOf(k)} 区`;
+  $('rKr').textContent = `${fmt(kr)} π/a`; $('rKrs').textContent = Math.abs(k - kr) < 1e-9 ? '已在第一区,就是它自己' : `k′ = k ${kr > k ? '+' : '−'} ${Math.abs(Math.round((kr - k) / 2)) === 1 ? '' : Math.abs(Math.round((kr - k) / 2))}2π/a`;
+  $('rPh').textContent = `${fmt(k)}π`; $('rPhs').textContent = Math.abs(k - kr) > 1e-9 ? `与 ${fmt(kr)}π 相同(差 2π 的整数倍)` : '在 (−π, π] 内';
+  const edge = Math.abs(Math.abs(kr) - 1) < 1e-6;
+  if (Z.sys === 'P') {
+    $('rEk').textContent = '频率 ω'; $('rE').textContent = `${omegaP(k).toFixed(3)} ω_m`; $('rEs').textContent = 'k 与 k′ 的频率完全相同';
+    const v = vgP(k); $('rV').textContent = `${fmt(v / (PI / 2), 3)} v_s`; $('rVs').textContent = edge ? '区边界:群速度 = 0' : (Math.abs(kr) < 0.15 ? '长波:接近声速 v_s' : '比声速慢');
+    $('rW').textContent = edge ? '驻波' : Math.abs(kr) < 1e-9 ? '整体平移' : '行波'; $('rWs').textContent = edge ? '相邻原子反向,波不前进' : kr > 0 ? '向右传播' : kr < 0 ? '向左传播' : '所有原子同步运动';
+  } else {
+    const st = elState(), vg = vgE();
+    $('rEk').textContent = '能量 E'; $('rE').textContent = `${st.E.toFixed(3)} E₀`; $('rEs').textContent = `第 ${st.b + 1} 能带,自由电子为 ${(k * k).toFixed(3)} E₀`;
+    $('rV').textContent = `${fmt(vg, 3)}`; $('rVs').textContent = edge && Z.V > 0 ? '区边界:群速度 = 0' : 'dE/dk(以 E₀·a/π 为单位)';
+    $('rW').textContent = edge && Z.V > 0 ? '驻波' : '行波(布洛赫波)'; $('rWs').textContent = edge && Z.V > 0 ? (st.b % 2 === 0 ? 'cos 型:电子在离子上' : 'sin 型:电子在离子间') : '电子云几乎均匀';
+  }
+}
+
+/* ---------------- 主循环 ---------------- */
+let last = performance.now(), sweepDir = 1;
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (Z.playing) Z.t += dt;
+  if (Z.sweep) { let k = Z.k + sweepDir * dt * 0.25; const lim = Z.sys === 'P' ? 1.6 : 2.2; if (k > lim) { k = lim; sweepDir = -1; } if (k < -lim) { k = -lim; sweepDir = 1; } Z.k = k; syncLite(false); }
+  if (Math.abs(Z.schemeF - Z.schemeTo) > 1e-4) { Z.schemeF += Math.sign(Z.schemeTo - Z.schemeF) * Math.min(Math.abs(Z.schemeTo - Z.schemeF), dt / 1.6); }
+  if (cvs.cvC.w) drawChain(); if (cvs.cvQ.w) drawQ(); if (cvs.cvD.w) drawD(); if (cvs.cvP.w) drawP();
+  requestAnimationFrame(frame);
+}
+const themeRefresh = () => readColors();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', themeRefresh);
+new MutationObserver(themeRefresh).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+readColors(); setStep(1);
+requestAnimationFrame(frame);
+window.sim = { Z, fold, zoneOf, omegaP, vgP, solveE, bands, extOf, elState, vgE, setStep, setK, sync };
+})();
+</script>
+
+</body>
+</html>
